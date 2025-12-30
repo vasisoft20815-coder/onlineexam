@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSRS - Secure Exam System</title>
+  <style>
+    /* =========================
+       THEME VARIABLES
+    ========================== */
+    :root {
+      --bg-dark: #0f172a;
+      --glass: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      
+      /* Student Theme (Default) */
+      --primary: #6366f1; /* Indigo */
+      --secondary: #a855f7; /* Purple */
+      --bg-gradient: radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.2) 0%, transparent 50%),
+                     radial-gradient(circle at 90% 80%, rgba(168, 85, 247, 0.2) 0%, transparent 50%),
+                     #0f172a;
+
+      /* Admin Theme (Applied via class) */
+      --adm-primary: #14b8a6; /* Teal */
+      --adm-secondary: #f59e0b; /* Amber */
+      --adm-bg-gradient: radial-gradient(circle at 10% 20%, rgba(20, 184, 166, 0.2) 0%, transparent 50%),
+                         radial-gradient(circle at 90% 80%, rgba(245, 158, 11, 0.15) 0%, transparent 50%),
+                         #022c22;
+    }
+
+    body.admin-mode {
+      --primary: var(--adm-primary);
+      --secondary: var(--adm-secondary);
+      --bg-gradient: var(--adm-bg-gradient);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    
+    body {
+      background: var(--bg-gradient);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.5s ease;
+    }
+
+    /* --- UTILITIES --- */
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .col { flex-direction: column; }
+    .gap-2 { gap: 0.5rem; }
+    .center { align-items: center; justify-content: center; }
+    .w-full { width: 100%; }
+
+    /* --- BUTTONS & INPUTS --- */
+    input {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--glass-border);
+      padding: 12px;
+      border-radius: 8px;
+      color: white;
+      width: 100%;
+      outline: none;
+      transition: 0.3s;
+    }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 10px rgba(255,255,255,0.05); }
+
+    button {
+      padding: 12px 20px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      transition: 0.2s;
+    }
+    .btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-ghost { background: transparent; border: 1px solid var(--glass-border); color: var(--text); }
+    .btn-ghost:hover { background: var(--glass); }
+
+    /* --- AUTH SCREEN --- */
+    #authView {
+      height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .auth-card {
+      width: 100%; max-width: 400px;
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+    }
+    .tabs { display: flex; margin-bottom: 20px; background: rgba(0,0,0,0.2); border-radius: 10px; padding: 4px; }
+    .tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; border-radius: 8px; color: var(--muted); font-weight: 600; transition: 0.3s; }
+    .tab.active { background: var(--glass); color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+    
+    .logo { font-size: 3rem; text-align: center; margin-bottom: 10px; text-shadow: 0 0 20px var(--primary); }
+
+    /* --- DASHBOARD --- */
+    #dashboardView { display: flex; height: 100vh; }
+    
+    aside {
+      width: 280px; background: rgba(0,0,0,0.4); border-right: 1px solid var(--glass-border);
+      padding: 20px; display: flex; flex-direction: column; backdrop-filter: blur(10px);
+    }
+    
+    .profile {
+      display: flex; align-items: center; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--glass-border);
+      margin-bottom: 20px;
+    }
+    .avatar {
+      width: 50px; height: 50px; border-radius: 12px; background: var(--primary);
+      display: grid; place-items: center; font-weight: bold; font-size: 1.5rem;
+      box-shadow: 0 0 15px var(--primary);
+    }
+
+    .nav-item {
+      padding: 12px; border-radius: 8px; color: var(--muted); cursor: pointer; margin-bottom: 5px; font-weight: 500;
+    }
+    .nav-item:hover { color: white; background: var(--glass); }
+    .nav-item.active { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+
+    main { flex: 1; padding: 30px; overflow-y: auto; }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.02); border: 1px solid var(--glass-border);
+      border-radius: 20px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+
+    .status-box {
+      border: 2px dashed var(--glass-border); padding: 40px; text-align: center;
+      border-radius: 15px; margin-top: 20px; background: rgba(0,0,0,0.1);
+    }
+
+    /* --- TABLE --- */
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 15px; text-align: left; border-bottom: 1px solid var(--glass-border); }
+    th { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; }
+    td { color: var(--text); }
+    tr:hover td { background: var(--glass); }
+
+    /* --- EXAM UI --- */
+    .option-btn {
+      width: 100%; text-align: left; background: rgba(255,255,255,0.05);
+      border: 1px solid var(--glass-border); padding: 15px; border-radius: 10px;
+      margin-bottom: 10px; cursor: pointer; transition: 0.2s; color: var(--text);
+    }
+    .option-btn:hover { border-color: var(--primary); background: rgba(255,255,255,0.08); }
+    .option-btn.selected { background: var(--primary); border-color: var(--primary); box-shadow: 0 0 15px var(--primary); }
+
+    .timer-badge {
+      background: rgba(0,0,0,0.3); padding: 5px 15px; border-radius: 20px;
+      border: 1px solid var(--secondary); color: var(--secondary); font-weight: bold; font-family: monospace;
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- AUTH SCREEN -->
+  <div id="authView">
+    <div class="auth-card">
+      <div class="logo">🎓</div>
+      <h2 style="text-align: center; margin-bottom: 20px;">OSRS Login</h2>
+      
+      <div class="tabs">
+        <div class="tab active" id="tabStudent" onclick="switchTab('student')">Student</div>
+        <div class="tab" id="tabAdmin" onclick="switchTab('admin')">Admin</div>
+      </div>
+
+      <!-- STUDENT LOGIN FORM -->
+      <div id="studentForm">
+        <div style="margin-bottom: 15px;">
+          <label style="font-size: 12px; color: var(--muted);">Full Name</label>
+          <input type="text" id="stuName" placeholder="Enter Name">
+        </div>
+        <div style="margin-bottom: 20px;">
+          <label style="font-size: 12px; color: var(--muted);">Registration No.</label>
+          <input type="text" id="stuReg" placeholder="Unique Reg No (e.g. 1001)">
+        </div>
+        <button class="btn-primary w-full" onclick="loginStudent()">Login Student</button>
+      </div>
+
+      <!-- ADMIN LOGIN FORM -->
+      <div id="adminForm" class="hidden">
+        <div style="margin-bottom: 15px;">
+          <label style="font-size: 12px; color: var(--muted);">Username</label>
+          <input type="text" id="admUser">
+        </div>
+        <div style="margin-bottom: 20px;">
+          <label style="font-size: 12px; color: var(--muted);">Password</label>
+          <!-- Password Hidden -->
+          <input type="password" id="admPass"> 
+        </div>
+        <button class="btn-primary w-full" onclick="loginAdmin()">Login Admin</button>
+      </div>
+      
+      <p id="errorMsg" style="color: #ef4444; text-align: center; margin-top: 15px; font-size: 14px;" class="hidden"></p>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboardView" class="hidden">
+    <aside>
+      <div class="profile">
+        <div class="avatar" id="avatar">U</div>
+        <div>
+          <div id="uName" style="font-weight: bold; font-size: 1.1rem;">User</div>
+          <div id="uRole" style="font-size: 0.8rem; color: var(--muted);">Student</div>
+        </div>
+      </div>
+      
+      <div class="nav-item active" id="menuTest" onclick="showPanel('test')">📝 Examination</div>
+      <div class="nav-item hidden" id="menuResult" onclick="showPanel('results')">📊 All Results</div>
+      
+      <div style="flex: 1;"></div>
+      <button class="btn-ghost w-full" onclick="logout()">Logout</button>
+    </aside>
+
+    <main>
+      <!-- PANEL: TEST / SETUP -->
+      <div id="panelTest" class="panel">
+        <div class="flex" style="justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <h2 id="panelTitle">Test Area</h2>
+          <span style="font-size: 12px; background: rgba(255,255,255,0.1); padding: 5px 10px; border-radius: 10px;">LocalStorage System</span>
+        </div>
+
+        <!-- Admin: Upload -->
+        <div id="adminSetup" class="hidden">
+          <div class="status-box">
+            <h1 style="font-size: 3rem; margin-bottom: 10px;">📂</h1>
+            <h3>Upload Question Bank</h3>
+            <p style="color: var(--muted); margin-bottom: 20px;">Select a .txt file to setup the exam.</p>
+            <input type="file" id="fileInput" accept=".txt" style="display: none;" onchange="handleFileUpload(this)">
+            <button class="btn-primary" onclick="document.getElementById('fileInput').click()">Choose File</button>
+            <button class="btn-ghost" onclick="loadSample()">Load Sample</button>
+            <br><br>
+            <button class="btn-danger" onclick="resetSystem()">⚠ Reset System Data</button>
+          </div>
+          <p id="bankStatus" style="text-align: center; margin-top: 10px; color: var(--primary);">Checking...</p>
+        </div>
+
+        <!-- Student: States -->
+        <div id="studentArea" class="hidden">
+          <div id="msgWait" class="status-box hidden">
+            <h1>⏳</h1>
+            <h3>Exam Not Ready</h3>
+            <p>Please wait for the administrator to upload the questions.</p>
+          </div>
+
+          <div id="msgDone" class="status-box hidden">
+            <h1 style="color: #22c55e;">✅</h1>
+            <h3>Exam Submitted</h3>
+            <p>You have successfully completed the test.</p>
+          </div>
+
+          <div id="msgStart" class="status-box hidden">
+            <h1>📝</h1>
+            <h3>Ready to Start</h3>
+            <p>Topic: <b id="topicLabel">General</b> | Questions: <b id="qCountLabel">0</b></p>
+            <button class="btn-primary" onclick="startExam()">Start Test</button>
+          </div>
+
+          <!-- Active Exam -->
+          <div id="examUI" class="hidden">
+            <div class="flex" style="justify-content: space-between; margin-bottom: 20px;">
+              <span>Question <b id="qNum">1</b></span>
+              <span class="timer-badge" id="timer">00:00</span>
+            </div>
+            <h3 id="qText" style="margin-bottom: 20px; font-size: 1.3rem;">Question Text</h3>
+            <div id="optionsContainer"></div>
+            <button class="btn-primary w-full" style="margin-top: 20px;" onclick="nextQuestion()">Next Question</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: RESULTS -->
+      <div id="panelResults" class="panel hidden">
+        <div class="flex" style="justify-content: space-between;">
+          <h2>All Student Results</h2>
+          <button class="btn-ghost" onclick="renderResults()">Refresh</button>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Reg No</th>
+                <th>Date</th>
+                <th>Total Time</th> <!-- ADDED TOTAL TIME -->
+                <th>Marks</th>
+                <th>%</th>
+              </tr>
+            </thead>
+            <tbody id="resBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // --- CONFIG & STORAGE KEYS ---
+    const ADMIN_USER = "admin";
+    const ADMIN_PASS = "password"; // Simple hardcoded password
+    const KEY_BANK = "osrs_bank_final";
+    const KEY_RESULTS = "osrs_results_final";
+    const KEY_USED_REGS = "osrs_used_regs_final"; // Stores RegNos that have logged in
+
+    // --- STATE ---
+    let State = {
+      role: 'student',
+      user: null, // {name, regNo}
+      bank: [],
+      results: [],
+      usedRegs: []
+    };
+
+    // --- INIT ---
+    window.onload = function() {
+      loadData();
+      switchTab('student');
+    };
+
+    function loadData() {
+      State.bank = JSON.parse(localStorage.getItem(KEY_BANK) || "[]");
+      State.results = JSON.parse(localStorage.getItem(KEY_RESULTS) || "[]");
+      State.usedRegs = JSON.parse(localStorage.getItem(KEY_USED_REGS) || "[]");
+    }
+
+    // --- AUTH LOGIC ---
+    function switchTab(role) {
+      State.role = role;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('tab' + (role.charAt(0).toUpperCase() + role.slice(1))).classList.add('active');
+      
+      document.getElementById('studentForm').classList.toggle('hidden', role !== 'student');
+      document.getElementById('adminForm').classList.toggle('hidden', role !== 'admin');
+      document.getElementById('errorMsg').classList.add('hidden');
+
+      // Theme Preview
+      if (role === 'admin') document.body.classList.add('admin-mode');
+      else document.body.classList.remove('admin-mode');
+    }
+
+    function loginAdmin() {
+      const u = document.getElementById('admUser').value;
+      const p = document.getElementById('admPass').value;
+
+      if (u === ADMIN_USER && p === ADMIN_PASS) {
+        State.user = { name: "Administrator", role: "admin" };
+        launchDashboard();
+      } else {
+        showError("Invalid Admin Credentials");
+      }
+    }
+
+    function loginStudent() {
+      const name = document.getElementById('stuName').value.trim();
+      const reg = document.getElementById('stuReg').value.trim();
+
+      if (!name || !reg) return showError("Please enter Name and Registration No.");
+
+      loadData(); // Ensure fresh data
+
+      // CHECK: Is this RegNo already used?
+      if (State.usedRegs.includes(reg)) {
+        return showError("Access Denied: This Registration Number has already logged in.");
+      }
+
+      // LOGIN SUCCESS: Save RegNo as used
+      State.usedRegs.push(reg);
+      localStorage.setItem(KEY_USED_REGS, JSON.stringify(State.usedRegs));
+
+      State.user = { name: name, regNo: reg, role: "student" };
+      launchDashboard();
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('errorMsg');
+      el.innerText = msg;
+      el.classList.remove('hidden');
+    }
+
+    function logout() {
+      location.reload();
+    }
+
+    // --- DASHBOARD LOGIC ---
+    function launchDashboard() {
+      document.getElementById('authView').classList.add('hidden');
+      document.getElementById('dashboardView').classList.remove('hidden');
+
+      const isAdm = State.user.role === 'admin';
+      
+      // Update Sidebar
+      document.getElementById('uName').innerText = State.user.name;
+      document.getElementById('uRole').innerText = isAdm ? "Administrator" : `Student | Reg: ${State.user.regNo}`;
+      document.getElementById('avatar').innerText = State.user.name[0].toUpperCase();
+      
+      // Menu Items
+      if (isAdm) {
+        document.getElementById('menuResult').classList.remove('hidden');
+        document.body.classList.add('admin-mode');
+      } else {
+        document.body.classList.remove('admin-mode');
+      }
+
+      showPanel('test');
+    }
+
+    function showPanel(panelName) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+      if (panelName === 'test') {
+        document.getElementById('panelTest').classList.remove('hidden');
+        document.getElementById('menuTest').classList.add('active');
+        initTestScreen();
+      } else if (panelName === 'results') {
+        document.getElementById('panelResults').classList.remove('hidden');
+        document.getElementById('menuResult').classList.add('active');
+        renderResults();
+      }
+    }
+
+    // --- TEST SCREEN LOGIC ---
+    function initTestScreen() {
+      const isAdm = State.user.role === 'admin';
+      
+      document.getElementById('adminSetup').classList.toggle('hidden', !isAdm);
+      document.getElementById('studentArea').classList.toggle('hidden', isAdm);
+
+      if (isAdm) {
+        // Admin View
+        const count = State.bank.length;
+        document.getElementById('bankStatus').innerText = count > 0 
+          ? `✅ Active Question Bank: ${count} questions loaded.` 
+          : "❌ No Question Bank Loaded.";
+      } else {
+        // Student View
+        document.getElementById('msgWait').classList.add('hidden');
+        document.getElementById('msgStart').classList.add('hidden');
+        document.getElementById('msgDone').classList.add('hidden');
+        document.getElementById('examUI').classList.add('hidden');
+
+        if (State.bank.length === 0) {
+          document.getElementById('msgWait').classList.remove('hidden');
+          return;
+        }
+
+        // Check if student already finished (based on results)
+        // Note: The RegNo check at login handles login prevention, 
+        // this handles browser refresh persistence if they finished.
+        const alreadyDone = State.results.some(r => r.regNo === State.user.regNo);
+        if (alreadyDone) {
+          document.getElementById('msgDone').classList.remove('hidden');
+        } else {
+          document.getElementById('msgStart').classList.remove('hidden');
+          document.getElementById('qCountLabel').innerText = State.bank.length;
+        }
+      }
+    }
+
+    // --- UPLOAD PARSER (Improved) ---
+    function handleFileUpload(input) {
+      const file = input.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target.result;
+        // Parsing Logic: Split by double newlines or "Question:"
+        // Simple Parser: looks for lines starting with Q, A), B), Ans:
+        const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+        let questions = [];
+        
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].includes('?') || lines[i].toLowerCase().startsWith('q')) {
+            // Found a question, look ahead for options
+            let qObj = {
+              q: lines[i],
+              options: [],
+              ans: 0
+            };
+            // Grab next 4 lines as options approx
+            if (lines[i+1]) qObj.options.push(lines[i+1]);
+            if (lines[i+2]) qObj.options.push(lines[i+2]);
+            if (lines[i+3]) qObj.options.push(lines[i+3]);
+            if (lines[i+4]) qObj.options.push(lines[i+4]);
+            
+            // Try to find answer
+            if (lines[i+5] && lines[i+5].toLowerCase().includes('ans')) {
+               // Extract letter or number
+               if (lines[i+5].includes('B') || lines[i+5].includes('2')) qObj.ans = 1;
+               else if (lines[i+5].includes('C') || lines[i+5].includes('3')) qObj.ans = 2;
+               else if (lines[i+5].includes('D') || lines[i+5].includes('4')) qObj.ans = 3;
+               else qObj.ans = 0; // Default A
+               i += 5;
+            } else {
+               i += 4; // Just skip
+            }
+            questions.push(qObj);
+          }
+        }
+
+        if (questions.length === 0) {
+          alert("Could not parse text file. Please ensure format is: \nQuestion... \nA)...\nB)...\nAnswer:...");
+          return;
+        }
+
+        State.bank = questions;
+        localStorage.setItem(KEY_BANK, JSON.stringify(State.bank));
+        alert("Upload Successful!");
+        initTestScreen();
+      };
+      reader.readAsText(file);
+    }
+
+    function loadSample() {
+      State.bank = [
+        { q: "What is 2 + 2?", options: ["A) 3", "B) 4", "C) 5", "D) 6"], ans: 1 },
+        { q: "HTML stands for?", options: ["A) Hyper Text Markup Language", "B) High Text", "C) Hyper Tool", "D) None"], ans: 0 }
+      ];
+      localStorage.setItem(KEY_BANK, JSON.stringify(State.bank));
+      initTestScreen();
+    }
+
+    function resetSystem() {
+      if(confirm("Delete ALL Data? (Bank, Results, Login History)")) {
+        localStorage.clear();
+        location.reload();
+      }
+    }
+
+    // --- EXAM ENGINE ---
+    let Exam = { idx: 0, score: 0, timer: 0, interval: null };
+
+    function startExam() {
+      document.getElementById('msgStart').classList.add('hidden');
+      document.getElementById('examUI').classList.remove('hidden');
+      
+      Exam = { idx: 0, score: 0, timer: 0, interval: null };
+      
+      // Timer
+      Exam.interval = setInterval(() => {
+        Exam.timer++;
+        let m = Math.floor(Exam.timer / 60).toString().padStart(2, '0');
+        let s = (Exam.timer % 60).toString().padStart(2, '0');
+        document.getElementById('timer').innerText = `${m}:${s}`;
+      }, 1000);
+
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const q = State.bank[Exam.idx];
+      document.getElementById('qNum').innerText = Exam.idx + 1;
+      document.getElementById('qText').innerText = q.q;
+      
+      const div = document.getElementById('optionsContainer');
+      div.innerHTML = '';
+      
+      q.options.forEach((opt, i) => {
+        const btn = document.createElement('div');
+        btn.className = 'option-btn';
+        btn.innerText = opt;
+        btn.onclick = () => {
+          document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          Exam.selected = i;
+        };
+        div.appendChild(btn);
+      });
+      Exam.selected = -1;
+    }
+
+    function nextQuestion() {
+      if (Exam.selected === -1) return alert("Select an option!");
+      
+      if (Exam.selected === State.bank[Exam.idx].ans) Exam.score++;
+      
+      Exam.idx++;
+      if (Exam.idx < State.bank.length) {
+        renderQuestion();
+      } else {
+        finishExam();
+      }
+    }
+
+    function finishExam() {
+      clearInterval(Exam.interval);
+      const now = new Date();
+      
+      // Calculate Total Time Format
+      let m = Math.floor(Exam.timer / 60);
+      let s = Exam.timer % 60;
+      let timeStr = `${m}m ${s}s`;
+
+      const result = {
+        name: State.user.name,
+        regNo: State.user.regNo,
+        date: now.toLocaleDateString(),
+        totalTime: timeStr,
+        marks: Exam.score,
+        pct: Math.round((Exam.score / State.bank.length) * 100)
+      };
+
+      State.results.push(result);
+      localStorage.setItem(KEY_RESULTS, JSON.stringify(State.results));
+
+      document.getElementById('examUI').classList.add('hidden');
+      document.getElementById('msgDone').classList.remove('hidden');
+    }
+
+    // --- RESULTS RENDER ---
+    function renderResults() {
+      loadData();
+      const tbody = document.getElementById('resBody');
+      tbody.innerHTML = '';
+      
+      if (State.results.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='6' style='text-align:center; padding:20px'>No results yet.</td></tr>";
+        return;
+      }
+
+      State.results.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.name}</td>
+          <td>${r.regNo}</td>
+          <td>${r.date}</td>
+          <td style="font-weight:bold; color: var(--secondary)">${r.totalTime}</td>
+          <td style="color: #22c55e; font-weight:bold;">${r.marks}</td>
+          <td>${r.pct}%</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+  </script>
+</body>
+</html>
